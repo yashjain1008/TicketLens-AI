@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TicketLens AI — Support Ticket Triage</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M21 21l-4.35-4.35"></path>
+            <path d="M11 8v6M8 11h6"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">TicketLens AI</h1>
+          <p class="brand-subtitle">Structured Triage &amp; Live SSE Reply Tester</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button
+          id="healthBtn"
+          class="status-pill status-checking"
+          type="button"
+          title="Click to refresh backend /health and /ready status"
+          aria-live="polite"
+        >
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="healthLabel">Checking…</span>
+        </button>
+
+        <button id="themeBtn" class="icon-btn" type="button" title="Toggle light/dark theme" aria-label="Toggle color theme">
+          <svg id="themeIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="themeIconMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Auth / Connection Bar -->
+    <section class="card auth-bar" aria-label="API connection settings">
+      <div class="auth-row">
+        <div class="field auth-key-field">
+          <label for="apiKeyInput" class="field-label">
+            API Key <span class="label-hint">(<code>X-API-Key</code>)</span>
+          </label>
+          <div class="input-with-actions">
+            <input
+              id="apiKeyInput"
+              type="password"
+              class="text-input"
+              placeholder="Paste APP_API_KEY from .env"
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="apiKeyHint"
+            />
+            <button id="toggleKeyVisBtn" type="button" class="inline-btn" aria-label="Show API key" title="Show/hide API key">
+              Show
+            </button>
+            <button id="clearKeyBtn" type="button" class="inline-btn" title="Clear API key" aria-label="Clear API key">
+              Clear
+            </button>
+          </div>
+          <p id="apiKeyHint" class="field-hint">
+            Stored in <code>sessionStorage</code> for this tab only — cleared automatically when you close the tab.
+          </p>
+        </div>
+
+        <button
+          id="toggleAdvancedBtn"
+          type="button"
+          class="btn btn-ghost btn-sm advanced-toggle"
+          aria-expanded="false"
+          aria-controls="advancedPanel"
+        >
+          Server URL
+        </button>
+      </div>
+
+      <div id="advancedPanel" class="advanced-panel" hidden>
+        <div class="field">
+          <label for="baseUrlInput" class="field-label">
+            API Base URL <span class="label-hint">(defaults to current origin)</span>
+          </label>
+          <div class="input-with-actions">
+            <input
+              id="baseUrlInput"
+              type="url"
+              class="text-input"
+              placeholder="http://127.0.0.1:8000"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button id="resetUrlBtn" type="button" class="inline-btn">Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Workspace -->
+    <main class="workspace">
+      <!-- Left: Input Composer & History -->
+      <section class="left-col">
+        <div class="card composer">
+          <div class="card-header">
+            <h2 class="card-title">Support Ticket</h2>
+            <span id="shortcutHint" class="muted-text">⌘/Ctrl + Enter to analyze</span>
+          </div>
+
+          <!-- Sample Presets -->
+          <div class="presets-wrap">
+            <span class="presets-label">Samples:</span>
+            <div id="presetsContainer" class="presets-list" role="group" aria-label="Sample ticket presets"></div>
+          </div>
+
+          <!-- Customer Tier Selector -->
+          <fieldset class="tier-fieldset">
+            <legend class="field-label">Customer Tier</legend>
+            <div class="segmented" role="radiogroup" aria-label="Customer tier">
+              <label class="seg-option">
+                <input type="radio" name="customerTier" value="free" />
+                <span>Free</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="customerTier" value="standard" checked />
+                <span>Standard</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="customerTier" value="enterprise" />
+                <span>Enterprise</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <!-- Ticket Textarea -->
+          <div class="field">
+            <div class="label-row">
+              <label for="ticketInput" class="field-label">Ticket Message</label>
+              <span id="charCounter" class="char-counter" aria-live="polite">0 / 8000</span>
+            </div>
+            <textarea
+              id="ticketInput"
+              class="ticket-textarea"
+              rows="7"
+              maxlength="8000"
+              placeholder="Paste a customer support message (min 10 printable characters)..."
+              aria-describedby="validationMsg controlCharHint"
+            ></textarea>
+            <p id="controlCharHint" class="hint-warning" hidden></p>
+            <p id="validationMsg" class="hint-error" role="alert" hidden></p>
+          </div>
+
+          <!-- Primary Actions -->
+          <div class="actions-bar">
+            <button id="analyzeBtn" type="button" class="btn btn-primary">
+              <span class="btn-spinner" hidden aria-hidden="true"></span>
+              <span>Analyze Ticket</span>
+            </button>
+            <button id="streamBtn" type="button" class="btn btn-secondary">
+              <span class="btn-spinner" hidden aria-hidden="true"></span>
+              <span>Stream Reply</span>
+            </button>
+            <button id="cancelBtn" type="button" class="btn btn-danger-ghost" hidden>
+              Cancel
+            </button>
+            <button id="clearTicketBtn" type="button" class="btn btn-ghost btn-sm push-right">
+              Clear
+            </button>
+          </div>
+
+          <!-- Active Request / Rate Limit Status -->
+          <div id="activityBar" class="activity-bar" aria-live="polite" hidden>
+            <span id="activityText">Working…</span>
+            <span id="elapsedTimer" class="mono">0.0s</span>
+          </div>
+          <p id="slowHint" class="hint-info" hidden>
+            Still waiting on Gemini — reasoning models or automatic retries can take up to 60s+.
+          </p>
+        </div>
+
+        <!-- In-Memory Session History -->
+        <section class="card history-card" aria-label="Recent runs in this tab">
+          <div class="card-header">
+            <h2 class="card-title">Recent Runs <span id="historyCount" class="count-badge">0</span></h2>
+            <button id="clearHistoryBtn" type="button" class="btn btn-ghost btn-sm" hidden>Clear</button>
+          </div>
+          <div id="historyEmpty" class="empty-inline">
+            Runs stay in memory for this tab only (max 10).
+          </div>
+          <ul id="historyList" class="history-list" hidden></ul>
+        </section>
+      </section>
+
+      <!-- Right: Results Panel -->
+      <section class="card results-panel" aria-label="Triage and stream results">
+        <div class="tabs-bar" role="tablist" aria-label="Result views">
+          <button
+            id="tabTriage"
+            class="tab-btn active"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panelTriage"
+          >
+            Structured Triage
+          </button>
+          <button
+            id="tabStream"
+            class="tab-btn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panelStream"
+          >
+            Live Stream
+            <span id="streamLiveDot" class="live-dot" hidden aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <!-- Error Banner (Shared) -->
+        <div id="errorBanner" class="error-banner" role="alert" hidden>
+          <div class="error-head">
+            <span id="errorStatusBadge" class="badge badge-danger">ERR</span>
+            <span id="errorCodeText" class="mono error-code"></span>
+            <button id="dismissErrorBtn" type="button" class="inline-btn push-right" aria-label="Dismiss error">Dismiss</button>
+          </div>
+          <p id="errorMessageText" class="error-message"></p>
+          <div class="error-meta">
+            <span id="errorRequestIdWrap" hidden>
+              Request ID: <code id="errorRequestId"></code>
+              <button id="copyErrorReqIdBtn" type="button" class="link-btn">Copy</button>
+            </span>
+            <span id="retryCountdownText" class="mono retry-countdown" hidden></span>
+          </div>
+        </div>
+
+        <!-- Panel 1: Structured Triage -->
+        <div id="panelTriage" class="tab-panel" role="tabpanel" aria-labelledby="tabTriage">
+          <div id="triageEmpty" class="empty-state">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="M7 8h10M7 12h6M7 16h8"></path>
+              </svg>
+            </div>
+            <h3>No triage result yet</h3>
+            <p>Pick a sample ticket or paste your own message, then click <strong>Analyze Ticket</strong> to inspect structured JSON classification and token telemetry.</p>
+          </div>
+
+          <div id="triageResult" class="result-content" hidden>
+            <!-- Escalation Alert -->
+            <div id="escalationBanner" class="escalation-banner" hidden>
+              <strong id="escalationTitle">Human escalation required</strong>
+              <span id="escalationSub">Flagged for agent review based on risk, tier, or policy rules.</span>
+            </div>
+
+            <!-- Badges Grid -->
+            <div class="badges-grid">
+              <div class="stat-tile">
+                <span class="stat-label">Category</span>
+                <span id="resCategory" class="badge badge-neutral"></span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Priority</span>
+                <span id="resPriority" class="badge badge-neutral"></span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Sentiment</span>
+                <span id="resSentiment" class="badge badge-neutral"></span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Confidence</span>
+                <div class="confidence-wrap">
+                  <span id="resConfidenceText" class="mono confidence-value">0%</span>
+                  <div class="confidence-track" aria-hidden="true">
+                    <div id="resConfidenceBar" class="confidence-fill"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Summary -->
+            <div class="result-section">
+              <h3 class="section-heading">Summary</h3>
+              <p id="resSummary" class="prose-text"></p>
+            </div>
+
+            <!-- Key Entities -->
+            <div class="result-section">
+              <h3 class="section-heading">Key Entities</h3>
+              <div id="resEntities" class="chip-list"></div>
+            </div>
+
+            <!-- Suggested Reply -->
+            <div class="result-section">
+              <div class="section-head-row">
+                <h3 class="section-heading">Suggested Reply</h3>
+                <button id="copySuggestedBtn" type="button" class="btn btn-ghost btn-sm">Copy</button>
+              </div>
+              <div id="resSuggestedReply" class="reply-box"></div>
+            </div>
+
+            <!-- Telemetry -->
+            <div class="result-section">
+              <div class="section-head-row">
+                <h3 class="section-heading">Telemetry</h3>
+                <span class="muted-text">Thinking tokens are billed additively</span>
+              </div>
+              <div class="metrics-grid">
+                <div class="metric-box">
+                  <span class="metric-label">Input</span>
+                  <span id="telInput" class="metric-value mono">0</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Output</span>
+                  <span id="telOutput" class="metric-value mono">0</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Thinking</span>
+                  <span id="telThinking" class="metric-value mono">0</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Total</span>
+                  <span id="telTotal" class="metric-value mono">0</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Latency</span>
+                  <span id="telLatency" class="metric-value mono">0 ms</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Metadata Footer -->
+            <div class="meta-strip">
+              <span>Model: <code id="metaModel">—</code></span>
+              <span>Prompt: <code id="metaPrompt">—</code></span>
+              <span>
+                Request ID: <code id="metaReqId">—</code>
+                <button id="copyReqIdBtn" type="button" class="link-btn">Copy</button>
+              </span>
+            </div>
+
+            <!-- Raw JSON Viewer -->
+            <details class="raw-details">
+              <summary>
+                <span>Raw JSON Response</span>
+                <button id="copyJsonBtn" type="button" class="link-btn">Copy JSON</button>
+              </summary>
+              <pre id="rawJsonPre" class="json-pre"></pre>
+            </details>
+          </div>
+        </div>
+
+        <!-- Panel 2: Live Stream -->
+        <div id="panelStream" class="tab-panel" role="tabpanel" aria-labelledby="tabStream" hidden>
+          <div id="streamEmpty" class="empty-state">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 17l6-6-6-6M12 19h8"></path>
+              </svg>
+            </div>
+            <h3>Ready to stream</h3>
+            <p>Click <strong>Stream Reply</strong> to consume Server-Sent Events (<code>POST /v1/triage/stream</code>) token-by-token and measure real Time-To-First-Token (TTFT).</p>
+          </div>
+
+          <div id="streamResult" class="result-content" hidden>
+            <div class="stream-header-row">
+              <div class="stream-status-group">
+                <span id="streamStateBadge" class="badge badge-neutral">Idle</span>
+                <span id="streamTtftBadge" class="badge badge-outline mono" hidden>TTFT —</span>
+                <span id="streamChunksBadge" class="muted-text mono">0 chunks</span>
+              </div>
+              <button id="copyStreamBtn" type="button" class="btn btn-ghost btn-sm" disabled>Copy Reply</button>
+            </div>
+
+            <div id="streamWarningBanner" class="hint-warning-box" hidden></div>
+
+            <div class="stream-box-wrap">
+              <div id="streamText" class="reply-box stream-box" aria-live="polite"></div>
+            </div>
+
+            <div id="streamTelemetrySection" class="result-section" hidden>
+              <h3 class="section-heading">Stream Telemetry</h3>
+              <div class="metrics-grid metrics-grid-6">
+                <div class="metric-box">
+                  <span class="metric-label">TTFT</span>
+                  <span id="sTelTtft" class="metric-value mono">—</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Total Time</span>
+                  <span id="sTelLatency" class="metric-value mono">—</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Input</span>
+                  <span id="sTelInput" class="metric-value mono">—</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Output</span>
+                  <span id="sTelOutput" class="metric-value mono">—</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Thinking</span>
+                  <span id="sTelThinking" class="metric-value mono">—</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Total Tok</span>
+                  <span id="sTelTotal" class="metric-value mono">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="streamMetaStrip" class="meta-strip" hidden>
+              <span>Model: <code id="sMetaModel">—</code></span>
+              <span>Prompt: <code id="sMetaPrompt">—</code></span>
+              <span>
+                Request ID: <code id="sMetaReqId">—</code>
+                <button id="copyStreamReqIdBtn" type="button" class="link-btn">Copy</button>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
