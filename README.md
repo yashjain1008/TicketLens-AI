@@ -37,8 +37,8 @@ Production-ready **AI Support Ticket Triage & Streaming API** built with **FastA
 ### 1. Clone the repository
 
 ```bash
-git clone <your-repo-url>
-cd ticketlens-ai
+git clone https://github.com/yashjain1008/TicketLens-AI.git
+cd TicketLens-AI
 ```
 
 ### 2. Create a virtual environment and install dependencies
@@ -168,7 +168,7 @@ Then open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 | `MAX_REQUEST_BODY_BYTES` | No | `65536` | Max request payload size in bytes |
 | `RATE_LIMIT_REQUESTS` | No | `20` | Max requests per IP per window |
 | `RATE_LIMIT_WINDOW_SECONDS` | No | `60` | Rate-limit sliding window in seconds |
-| `ALLOWED_ORIGINS` | No | `["http://localhost:3000","http://127.0.0.1:3000"]` | JSON array of allowed CORS origins |
+| `ALLOWED_ORIGINS` | No | `["http://localhost:3000","http://127.0.0.1:3000"]` | JSON array of allowed CORS origins (only needed if calling the API from a separate frontend; the built-in UI is served same-origin on port `8000`) |
 
 ---
 
@@ -193,6 +193,7 @@ ticketlens-ai/
 │   └── test_api.py        # Automated pytest suite (mocked Gemini)
 ├── .env.example           # Environment template
 ├── Dockerfile             # Multi-stage non-root production container
+├── LICENSE                # MIT License
 └── requirements.txt       # Python dependencies
 ```
 
@@ -202,3 +203,9 @@ ticketlens-ai/
 
 - Setting `APP_ENV=production` hides `/docs` and `/redoc`.
 - The built-in `InMemoryRateLimiter` is per-process. When scaling horizontally across multiple Uvicorn workers or container replicas, replace it with a shared store such as Redis.
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
